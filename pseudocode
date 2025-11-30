@@ -1,0 +1,50 @@
+BEGIN PROGRAM
+
+    SHARED VARIABLE firstDone ← FALSE
+    CREATE mutex mtx
+    CREATE condition_variable cv
+
+    FUNCTION countUp():
+        FOR i FROM 1 TO 20:
+            LOCK mtx
+                PRINT "Count Up: " + i
+            UNLOCK mtx
+            SLEEP 100 milliseconds
+        END FOR
+
+        // Signal completion
+        LOCK mtx
+            firstDone ← TRUE
+        UNLOCK mtx
+        NOTIFY cv
+
+    END FUNCTION
+
+
+    FUNCTION countDown():
+        LOCK mtx
+
+        WAIT on cv UNTIL (firstDone == TRUE)
+            // Releases mtx while waiting and re-acquires when signaled
+
+        UNLOCK mtx
+
+        FOR i FROM 20 DOWN TO 0:
+            LOCK mtx
+                PRINT "Count Down: " + i
+            UNLOCK mtx
+            SLEEP 100 milliseconds
+        END FOR
+
+    END FUNCTION
+
+
+    // --- Main Program ---
+
+    CREATE THREAD t1 to run countUp()
+    CREATE THREAD t2 to run countDown()
+
+    JOIN t1
+    JOIN t2
+
+END PROGRAM
